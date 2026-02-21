@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  name          String?
+  role          String    @default("OWNER") // OWNER, MANAGER, VIEWER
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  organization  Organization?
+}
+
+model Organization {
+  id          String      @id @default(cuid())
+  name        String
+  userId      String      @unique
+  user        User        @relation(fields: [userId], references: [id])
+  portfolios  Portfolio[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Portfolio {
+  id             String        @id @default(cuid())
+  name           String
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  properties     Property[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Property {
+  id               String              @id @default(cuid())
+  name             String
+  address          String
+  city             String
+  state            String
+  zipCode          String
+  propertyType     String              @default("RESIDENTIAL") // RESIDENTIAL, COMMERCIAL, MIXED
+  purchasePrice    Float               @default(0)
+  currentValue     Float               @default(0)
+  downPayment      Float               @default(0)
+  portfolioId      String?
+  portfolio        Portfolio?          @relation(fields: [portfolioId], references: [id])
+  units            Unit[]
+  expenses         Expense[]
+  mortgages        Mortgage[]
+  documents        Document[]
+  alerts           Alert[]
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+}
+
+model Unit {
+  id            String    @id @default(cuid())
+  unitNumber    String
+  floor         Int?
+  bedrooms      Int       @default(1)
+  bathrooms     Float     @default(1)
+  squareFeet    Float?
+  baseRent      Float
+  status        String    @default("VACANT") // VACANT, OCCUPIED, MAINTENANCE
+  propertyId    String
+  property      Property  @relation(fields: [propertyId], references: [id])
+  leases        Lease[]
+  tickets       MaintenanceTicket[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Tenant {
+  id              String    @id @default(cuid())
+  firstName       String
+  lastName        String
+  email           String    @unique
+  phone           String?
+  dateOfBirth     DateTime?
+  employmentStatus String?
+  annualIncome    Float?
+  emergencyContact String?
+  notes           String?
+  leases          Lease[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Lease {
+  id              String    @id @default(cuid())
+  startDate       DateTime
+  endDate         DateTime
+  monthlyRent     Float
+  depositAmount   Float     @default(0)
+  depositReturned Boolean   @default(false)
+  rentIndexation  Float     @default(0) // % increase per year
+  status          String    @default("ACTIVE") // ACTIVE, EXPIRED, TERMINATED
+  autoRenew       Boolean   @default(false)
+  notes           String?
+  unitId          String
+  unit            Unit      @relation(fields: [unitId], references: [id])
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id])
+  payments        Payment[]
+  documents       Document[]
+  alerts          Alert[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Payment {
+  id            String    @id @default(cuid())
+  amount        Float
+  dueDate       DateTime
+  paidDate      DateTime?
+  status        String    @default("PENDING") // PENDING, PAID, PARTIAL, LATE, UNPAID
+  paymentMethod String?   // CASH, TRANSFER, CHEQUE, E-TRANSFER
+  notes         String?
+  leaseId       String
+  lease         Lease     @relation(fields: [leaseId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Expense {
+  id           String    @id @default(cuid())
+  description  String
+  amount       Float
+  category     String    // TAXES, INSURANCE, MAINTENANCE, MANAGEMENT, MORTGAGE, UTILITIES, OTHER
+  date         DateTime
+  vendor       String?
+  receiptUrl   String?
+  propertyId   String
+  property     Property  @relation(fields: [propertyId], references: [id])
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model MaintenanceTicket {
+  id            String    @id @default(cuid())
+  title         String
+  description   String
+  priority      String    @default("MEDIUM") // LOW, MEDIUM, HIGH, URGENT
+  status        String    @default("OPEN") // OPEN, IN_PROGRESS, COMPLETED, CANCELLED
+  estimatedCost Float?
+  actualCost    Float?
+  vendor        String?
+  vendorPhone   String?
+  requestedDate DateTime  @default(now())
+  completedDate DateTime?
+  notes         String?
+  unitId        String
+  unit          Unit      @relation(fields: [unitId], references: [id])
+  documents     Document[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Document {
+  id          String    @id @default(cuid())
+  name        String
+  fileUrl     String
+  fileType    String?
+  fileSize    Int?
+  category    String    // LEASE, PHOTO, RECEIPT, REPORT, OTHER
+  propertyId  String?
+  property    Property? @relation(fields: [propertyId], references: [id])
+  leaseId     String?
+  lease       Lease?    @relation(fields: [leaseId], references: [id])
+  ticketId    String?
+  ticket      MaintenanceTicket? @relation(fields: [ticketId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Alert {
+  id          String    @id @default(cuid())
+  type        String    // PAYMENT_DUE, PAYMENT_LATE, LEASE_EXPIRING, MAINTENANCE_URGENT
+  severity    String    @default("INFO") // INFO, WARNING, CRITICAL
+  title       String
+  message     String
+  isRead      Boolean   @default(false)
+  propertyId  String?
+  property    Property? @relation(fields: [propertyId], references: [id])
+  leaseId     String?
+  lease       Lease?    @relation(fields: [leaseId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Mortgage {
+  id              String    @id @default(cuid())
+  lender          String
+  originalAmount  Float
+  currentBalance  Float
+  interestRate    Float
+  monthlyPayment  Float
+  startDate       DateTime
+  endDate         DateTime
+  propertyId      String
+  property        Property  @relation(fields: [propertyId], references: [id])
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
